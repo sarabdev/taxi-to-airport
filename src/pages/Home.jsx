@@ -148,7 +148,9 @@ const Home = () => {
   };
 
   // Pickup + inserts below pickup. Drop-off + keeps the current destination
-  // as a stop and opens a new final destination below it.
+  // as a stop and opens a new final destination below it. Stops added from the
+  // destination are flagged so they render inside the destination section,
+  // above the final destination input (so the new empty field appears below).
   const addStop = (position = 'end') => {
     setRouteError('');
     setFormData((prev) => {
@@ -156,7 +158,15 @@ const Home = () => {
       if (position === 'start') return { ...prev, stops: [createStop(), ...prev.stops] };
       return {
         ...prev,
-        stops: [...prev.stops, { ...createStop(), location: prev.toLocation, placeId: prev.toPlaceId }],
+        stops: [
+          ...prev.stops,
+          {
+            ...createStop(),
+            location: prev.toLocation,
+            placeId: prev.toPlaceId,
+            afterDestination: true,
+          },
+        ],
         toLocation: '',
         toPlaceId: '',
         toType: 'custom',
@@ -173,6 +183,41 @@ const Home = () => {
       stops: prev.stops.filter((stop) => stop.id !== stopId),
     }));
   };
+
+  // Stops keep their route order in `formData.stops`; pickup-added stops are
+  // always first, so numbering by array index stays correct in both groups.
+  const indexedStops = formData.stops.map((stop, index) => ({ stop, index }));
+  const pickupStops = indexedStops.filter(({ stop }) => !stop.afterDestination);
+  const dropoffStops = indexedStops.filter(({ stop }) => stop.afterDestination);
+
+  const renderStop = ({ stop, index }) => (
+    <li key={stop.id}>
+      <label htmlFor={stop.id} className="mb-2 block text-sm font-semibold text-gray-700">
+        Stop {index + 1}
+      </label>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <MapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-500" />
+          <PlaceAutocompleteInput
+            id={stop.id}
+            value={stop.location}
+            onTextChange={(location) => updateStop(stop.id, { location, placeId: '' })}
+            onPlaceSelect={(place) => updateStop(stop.id, place)}
+            placeholder="Enter stop address"
+            className="input-field h-12 border-gray-200 pl-11 text-black focus:ring-primary-900 sm:h-14"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => removeStop(stop.id)}
+          aria-label={`Remove stop ${index + 1}`}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:h-14 sm:w-14"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+    </li>
+  );
 
   /** Returns an error message for the route, or '' when it can be priced. */
   const validateRoute = () => {
@@ -387,42 +432,10 @@ const Home = () => {
                     </div>
                   </div>
 
-                  {/* STOPS */}
-                  {formData.stops.length > 0 && (
+                  {/* STOPS (added from pickup) */}
+                  {pickupStops.length > 0 && (
                     <ol className="space-y-3" aria-label="Stops">
-                      {formData.stops.map((stop, index) => (
-                        <li key={stop.id}>
-                          <label
-                            htmlFor={stop.id}
-                            className="mb-2 block text-sm font-semibold text-gray-700"
-                          >
-                            Stop {index + 1}
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <div className="relative min-w-0 flex-1">
-                              <MapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-500" />
-                              <PlaceAutocompleteInput
-                                id={stop.id}
-                                value={stop.location}
-                                onTextChange={(location) =>
-                                  updateStop(stop.id, { location, placeId: '' })
-                                }
-                                onPlaceSelect={(place) => updateStop(stop.id, place)}
-                                placeholder="Enter stop address"
-                                className="input-field h-12 border-gray-200 pl-11 text-black focus:ring-primary-900 sm:h-14"
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeStop(stop.id)}
-                              aria-label={`Remove stop ${index + 1}`}
-                              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:h-14 sm:w-14"
-                            >
-                              <X className="h-5 w-5" />
-                            </button>
-                          </div>
-                        </li>
-                      ))}
+                      {pickupStops.map(renderStop)}
                     </ol>
                   )}
 
@@ -437,6 +450,14 @@ const Home = () => {
                     <label className="mb-2 block text-sm font-semibold text-gray-700 sm:mb-3">
                       Destination
                     </label>
+
+                    {/* Stops added from the destination + stay where the
+                        destination was; the new final destination is below. */}
+                    {dropoffStops.length > 0 && (
+                      <ol className="mb-3 space-y-3" aria-label="Drop-off stops">
+                        {dropoffStops.map(renderStop)}
+                      </ol>
+                    )}
 
                     <div className="flex items-center gap-2">
                       <div className="min-w-0 flex-1">
