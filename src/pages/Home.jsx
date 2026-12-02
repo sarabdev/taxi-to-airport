@@ -147,10 +147,9 @@ const Home = () => {
     }));
   };
 
-  // Pickup + inserts below pickup. Drop-off + keeps the current destination
-  // as a stop and opens a new final destination below it. Stops added from the
-  // destination are flagged so they render inside the destination section,
-  // above the final destination input (so the new empty field appears below).
+  // Pickup + adds a stop below pickup. Destination + adds a further drop-off
+  // below the destination; those rows are flagged `afterDestination` and
+  // resolveRoute() turns them into the real route order on submit.
   const addStop = (position = 'end') => {
     setRouteError('');
     setFormData((prev) => {
@@ -158,18 +157,7 @@ const Home = () => {
       if (position === 'start') return { ...prev, stops: [createStop(), ...prev.stops] };
       return {
         ...prev,
-        stops: [
-          ...prev.stops,
-          {
-            ...createStop(),
-            location: prev.toLocation,
-            placeId: prev.toPlaceId,
-            afterDestination: true,
-          },
-        ],
-        toLocation: '',
-        toPlaceId: '',
-        toType: 'custom',
+        stops: [...prev.stops, { ...createStop(), afterDestination: true }],
       };
     });
   };
@@ -184,16 +172,14 @@ const Home = () => {
     }));
   };
 
-  // Stops keep their route order in `formData.stops`; pickup-added stops are
-  // always first, so numbering by array index stays correct in both groups.
-  const indexedStops = formData.stops.map((stop, index) => ({ stop, index }));
-  const pickupStops = indexedStops.filter(({ stop }) => !stop.afterDestination);
-  const dropoffStops = indexedStops.filter(({ stop }) => stop.afterDestination);
+  const pickupStops = formData.stops.filter((stop) => !stop.afterDestination);
+  const dropoffStops = formData.stops.filter((stop) => stop.afterDestination);
 
-  const renderStop = ({ stop, index }) => (
+  // `label` is the row's visible name, e.g. "Stop 1" or "Drop-off 2".
+  const renderStop = (stop, label) => (
     <li key={stop.id}>
       <label htmlFor={stop.id} className="mb-2 block text-sm font-semibold text-gray-700">
-        Stop {index + 1}
+        {label}
       </label>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
@@ -203,14 +189,14 @@ const Home = () => {
             value={stop.location}
             onTextChange={(location) => updateStop(stop.id, { location, placeId: '' })}
             onPlaceSelect={(place) => updateStop(stop.id, place)}
-            placeholder="Enter stop address"
+            placeholder={stop.afterDestination ? 'Enter next drop-off address' : 'Enter stop address'}
             className="input-field h-12 border-gray-200 pl-11 text-black focus:ring-primary-900 sm:h-14"
           />
         </div>
         <button
           type="button"
           onClick={() => removeStop(stop.id)}
-          aria-label={`Remove stop ${index + 1}`}
+          aria-label={`Remove ${label}`}
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:h-14 sm:w-14"
         >
           <X className="h-5 w-5" />
@@ -225,18 +211,54 @@ const Home = () => {
       return 'Please choose your pickup location from the address suggestions.';
     }
 
-    const unconfirmedIndex = formData.stops.findIndex(
+    const unconfirmedPickupStop = pickupStops.findIndex(
       (stop) => stop.location.trim() && !stop.placeId
     );
-    if (unconfirmedIndex !== -1) {
-      return `Please choose stop ${unconfirmedIndex + 1} from the address suggestions, or remove it.`;
+    if (unconfirmedPickupStop !== -1) {
+      return `Please choose stop ${unconfirmedPickupStop + 1} from the address suggestions, or remove it.`;
     }
 
     if (!formData.toPlaceId) {
       return 'Please choose your destination from the address suggestions.';
     }
 
+    const unconfirmedDropoff = dropoffStops.findIndex(
+      (stop) => stop.location.trim() && !stop.placeId
+    );
+    if (unconfirmedDropoff !== -1) {
+      return `Please choose drop-off ${unconfirmedDropoff + 2} from the address suggestions, or remove it.`;
+    }
+
     return '';
+  };
+
+  /**
+   * The route in travel order. Drop-offs added below the destination come
+   * after it, so the destination becomes a stop and the last filled drop-off
+   * becomes the final destination. Blank rows are ignored.
+   */
+  const resolveRoute = () => {
+    const extraDropoffs = getRouteStops({ stops: dropoffStops });
+    const beforeDestination = getRouteStops({ stops: pickupStops });
+
+    if (extraDropoffs.length === 0) {
+      return {
+        stops: beforeDestination,
+        toLocation: formData.toLocation,
+        toPlaceId: formData.toPlaceId,
+      };
+    }
+
+    const finalDropoff = extraDropoffs[extraDropoffs.length - 1];
+    return {
+      stops: [
+        ...beforeDestination,
+        { location: formData.toLocation, placeId: formData.toPlaceId },
+        ...extraDropoffs.slice(0, -1),
+      ],
+      toLocation: finalDropoff.location,
+      toPlaceId: finalDropoff.placeId,
+    };
   };
 
   /* ========================================================= */
@@ -288,7 +310,7 @@ const Home = () => {
     }
 
     // Blank stop rows are ignored; only confirmed stops are priced and booked.
-    const stops = getRouteStops(formData);
+    const { stops, toLocation, toPlaceId } = resolveRoute();
 
     setLoading(true);
 
@@ -311,7 +333,7 @@ const Home = () => {
 
     let pricing = null;
 
-    if (formData.fromPlaceId && formData.toPlaceId) {
+    if (formData.fromPlaceId && toPlaceId) {
       try {
         const res = await fetch(`${API_BASE}/api/pricing/distance`, {
           method: 'POST',
@@ -322,7 +344,7 @@ const Home = () => {
 
           body: JSON.stringify({
             fromPlaceId: formData.fromPlaceId,
-            toPlaceId: formData.toPlaceId,
+            toPlaceId,
             stops,
             isRoundTrip: formData.isRoundTrip,
           }),
@@ -338,6 +360,8 @@ const Home = () => {
       'bookingData',
       JSON.stringify({
         ...formData,
+        toLocation,
+        toPlaceId,
         stops,
         pricing,
         couponCode: confirmedCoupon?.code || null,
@@ -435,7 +459,7 @@ const Home = () => {
                   {/* STOPS (added from pickup) */}
                   {pickupStops.length > 0 && (
                     <ol className="space-y-3" aria-label="Stops">
-                      {pickupStops.map(renderStop)}
+                      {pickupStops.map((stop, i) => renderStop(stop, `Stop ${i + 1}`))}
                     </ol>
                   )}
 
@@ -450,14 +474,6 @@ const Home = () => {
                     <label className="mb-2 block text-sm font-semibold text-gray-700 sm:mb-3">
                       Destination
                     </label>
-
-                    {/* Stops added from the destination + stay where the
-                        destination was; the new final destination is below. */}
-                    {dropoffStops.length > 0 && (
-                      <ol className="mb-3 space-y-3" aria-label="Drop-off stops">
-                        {dropoffStops.map(renderStop)}
-                      </ol>
-                    )}
 
                     <div className="flex items-center gap-2">
                       <div className="min-w-0 flex-1">
@@ -477,6 +493,13 @@ const Home = () => {
                         label="Add a new drop-off after this destination"
                       />
                     </div>
+
+                    {/* Drop-offs added with the destination + appear below it. */}
+                    {dropoffStops.length > 0 && (
+                      <ol className="mt-3 space-y-3" aria-label="Further drop-offs">
+                        {dropoffStops.map((stop, i) => renderStop(stop, `Drop-off ${i + 2}`))}
+                      </ol>
+                    )}
                   </div>
 
                   {routeError && (
