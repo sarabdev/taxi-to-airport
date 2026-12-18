@@ -90,7 +90,7 @@ const Footer = () => {
               {[
                 {
                   icon: Facebook,
-                  href: 'https://www.facebook.com/zaltairporttransfers',
+                  href: 'https://www.facebook.com/share/19Q79WiaaU/',
                 },
 
                 /* {
@@ -100,7 +100,7 @@ const Footer = () => {
 
                 {
                   icon: Instagram,
-                  href: 'https://www.instagram.com/zaltairporttransfer/',
+                  href: 'https://www.instagram.com/zaltairporttransfers?bqrl=bXQ1d3FrYzNwZHJs',
                 },
 
                 /* {
