@@ -7,6 +7,9 @@
 export const MIN_BOOKING_LEAD_HOURS = 6;
 export const BOOKING_TIME_ZONE = 'Europe/London';
 
+/** Shown when a customer picks a pickup time that is too soon. */
+export const PICKUP_TOO_SOON_MESSAGE = `To ensure the best possible availability, please book at least ${MIN_BOOKING_LEAD_HOURS} hours in advance. Thank you!`;
+
 /** Pickup times are offered in steps of this many minutes. */
 const TIME_STEP_MINUTES = 5;
 

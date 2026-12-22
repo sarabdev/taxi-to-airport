@@ -32,7 +32,7 @@ import PlaceAutocompleteInput from '../components/PlaceAutocompleteInput';
 import DateInput from '../components/DateInput';
 import { MAX_STOPS, createStop, getRouteStops } from '../lib/routeStops';
 import {
-  MIN_BOOKING_LEAD_HOURS,
+  PICKUP_TOO_SOON_MESSAGE,
   getEarliestPickup,
   isPickupTooSoon,
 } from '../lib/bookingLeadTime';
@@ -52,6 +52,7 @@ const Home = () => {
   const [earliestPickup, setEarliestPickup] = useState(getEarliestPickup);
   // Until the customer picks a date or time, the form follows the earliest slot.
   const pickupEditedRef = useRef(false);
+  const formRef = useRef(null);
 
   const [formData, setFormData] = useState({
     fromType: 'airport',
@@ -89,6 +90,26 @@ const Home = () => {
 
     return () => clearInterval(timer);
   }, []);
+
+  // Replace the browser's "value must be ... or later" warning with our own
+  // message, on the date field if the day is too early, otherwise on the time.
+  useEffect(() => {
+    const fields = formRef.current?.elements;
+    if (!fields?.pickupDate || !fields?.pickupTime) return;
+
+    // An empty field keeps the browser's own "please fill out this field".
+    const tooSoon =
+      Boolean(formData.pickupDate && formData.pickupTime) &&
+      isPickupTooSoon(formData.pickupDate, formData.pickupTime, earliestPickup);
+    const dayTooEarly = formData.pickupDate < earliestPickup.date;
+
+    fields.pickupDate.setCustomValidity(
+      tooSoon && dayTooEarly ? PICKUP_TOO_SOON_MESSAGE : ''
+    );
+    fields.pickupTime.setCustomValidity(
+      tooSoon && !dayTooEarly ? PICKUP_TOO_SOON_MESSAGE : ''
+    );
+  }, [formData.pickupDate, formData.pickupTime, earliestPickup]);
 
   useEffect(() => {
     if (!activePromo) return undefined;
@@ -306,9 +327,7 @@ const Home = () => {
     e.preventDefault();
 
     if (isPickupTooSoon(formData.pickupDate, formData.pickupTime, getEarliestPickup())) {
-      setRouteError(
-        `Bookings must be made at least ${MIN_BOOKING_LEAD_HOURS} hours before pickup. Please choose a later pickup time.`
-      );
+      setRouteError(PICKUP_TOO_SOON_MESSAGE);
       return;
     }
 
@@ -444,7 +463,7 @@ const Home = () => {
                   </p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:space-y-7 sm:p-8 lg:p-10">
+                <form ref={formRef} onSubmit={handleSubmit} className="space-y-5 p-5 sm:space-y-7 sm:p-8 lg:p-10">
                   {/* AIRPORT */}
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-gray-700 sm:mb-3">
