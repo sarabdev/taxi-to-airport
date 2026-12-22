@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getRouteStops } from "../lib/routeStops";
+import DateInput from "../components/DateInput";
 import { getActiveReferralCode, confirmReferralCode } from "../lib/partnerReferral";
 
 import {
@@ -786,30 +787,16 @@ const UserInfo = () => {
                           </label>
 
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                            <div className="relative">
-                              <input
-                                type="date"
-                                value={form.returnTrip.pickupDate}
-                                onChange={(e) =>
-                                  handleReturnTripChange({
-                                    pickupDate: e.target.value,
-                                  })
-                                }
-                                onClick={(e) => e.currentTarget.showPicker?.()}
-                                min={addDaysToDate(bookingData.pickupDate, 1)}
-                                className={`peer input-field ios-date-input min-h-12 w-full cursor-pointer border-gray-200 focus:ring-primary-900 sm:min-h-14 ${
-                                  form.returnTrip.pickupDate
-                                    ? "text-black"
-                                    : "text-transparent focus:text-gray-400"
-                                }`}
-                              />
-
-                              {!form.returnTrip.pickupDate && (
-                                <span className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-sm text-gray-400 peer-focus:hidden sm:text-base">
-                                  Return date
-                                </span>
-                              )}
-                            </div>
+                            <DateInput
+                              value={form.returnTrip.pickupDate}
+                              onChange={(e) =>
+                                handleReturnTripChange({
+                                  pickupDate: e.target.value,
+                                })
+                              }
+                              min={addDaysToDate(bookingData.pickupDate, 1)}
+                              placeholder="Return date"
+                            />
 
                             <TimeSelect
                               value={form.returnTrip.pickupTime}
@@ -1135,28 +1122,14 @@ const UserInfo = () => {
                       </label>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                        <div className="relative">
-                          <input
-                            type="date"
-                            className={`peer input-field ios-date-input min-h-12 w-full cursor-pointer border-gray-200 focus:ring-primary-900 sm:min-h-14 ${
-                              form.flight.arrivalDateTime?.split("T")[0]
-                                ? "text-black"
-                                : "text-transparent focus:text-gray-400"
-                            }`}
-                            value={form.flight.arrivalDateTime?.split("T")[0] || ""}
-                            min={bookingData.pickupDate}
-                            onChange={(e) =>
-                              handleArrivalDateTimeChange("date", e.target.value)
-                            }
-                            onClick={(e) => e.currentTarget.showPicker?.()}
-                          />
-
-                          {!form.flight.arrivalDateTime?.split("T")[0] && (
-                            <span className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-sm text-gray-400 peer-focus:hidden sm:text-base">
-                              Arrival date
-                            </span>
-                          )}
-                        </div>
+                        <DateInput
+                          value={form.flight.arrivalDateTime?.split("T")[0] || ""}
+                          min={bookingData.pickupDate}
+                          onChange={(e) =>
+                            handleArrivalDateTimeChange("date", e.target.value)
+                          }
+                          placeholder="Arrival date"
+                        />
 
                         <TimeSelect
                           value={form.flight.arrivalDateTime?.split("T")[1] || ""}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { accessRequest, useEmailAccess } from '../lib/emailAccess';
+import { formatDisplayDate } from '../lib/dateFormat';
 
 export default function PartnerDashboard() {
   const [token, setToken] = useEmailAccess('partnerDashboardAccess');
@@ -54,7 +55,7 @@ export default function PartnerDashboard() {
           {dashboard.rides.length ? <table className="w-full text-left text-sm">
             <thead><tr className="border-b text-gray-500"><th className="p-3">Reference</th><th className="p-3">Journey date</th><th className="p-3">Status</th></tr></thead>
             <tbody>{dashboard.rides.map((ride) => <tr key={ride.reference} className="border-b last:border-0">
-              <td className="p-3 font-semibold">{ride.reference}</td><td className="p-3">{ride.pickupDate || 'To be confirmed'} {ride.pickupTime}</td>
+              <td className="p-3 font-semibold">{ride.reference}</td><td className="p-3">{formatDisplayDate(ride.pickupDate) || 'To be confirmed'} {ride.pickupTime}</td>
               <td className="p-3"><span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold">{ride.status}</span></td>
             </tr>)}</tbody>
           </table> : <p className="py-6 text-gray-500">No rides have been booked with your code yet.</p>}

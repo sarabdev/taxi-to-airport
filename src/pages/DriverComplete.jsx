@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { accessRequest, useEmailAccess } from '../lib/emailAccess';
+import { formatDisplayDate } from '../lib/dateFormat';
 
 export default function DriverComplete() {
   const [token] = useEmailAccess('driverRideAccess');
@@ -37,9 +38,9 @@ export default function DriverComplete() {
           <p>{booking.pickupLocation}</p>
           {(booking.stops || []).map((stop, i) => <p key={i}>Stop {i + 1}: {stop.location}</p>)}
           <p>→ {booking.dropoffLocation}</p>
-          <p>{booking.pickupDate} {booking.pickupTime}</p>
+          <p>{formatDisplayDate(booking.pickupDate)} {booking.pickupTime}</p>
           <p>Passenger: {booking.customerName} {booking.customerPhone}</p>
-          {booking.isReturnTrip && <p>Return: {booking.returnTrip?.pickupLocation} → {booking.returnTrip?.dropoffLocation}, {booking.returnTrip?.pickupDate} {booking.returnTrip?.pickupTime}</p>}
+          {booking.isReturnTrip && <p>Return: {booking.returnTrip?.pickupLocation} → {booking.returnTrip?.dropoffLocation}, {formatDisplayDate(booking.returnTrip?.pickupDate)} {booking.returnTrip?.pickupTime}</p>}
           {booking.flight?.meetAndGreet && <p className="font-bold">Meet &amp; Greet: meet the passenger inside arrivals.</p>}
           {booking.driverAmount != null && <p className="font-bold">Your amount: £{Number(booking.driverAmount).toFixed(2)}</p>}
         </div>

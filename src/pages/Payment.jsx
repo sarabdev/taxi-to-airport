@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getRouteStops } from "../lib/routeStops";
+import { formatDisplayDate } from "../lib/dateFormat";
 import { getActiveReferralCode } from "../lib/partnerReferral";
 
 import {
@@ -882,7 +883,7 @@ const Payment = () => {
                       </p>
 
                       <p className="break-words font-semibold leading-relaxed text-primary-900">
-                        {bookingData.returnTrip.pickupDate}{" "}
+                        {formatDisplayDate(bookingData.returnTrip.pickupDate)}{" "}
                         {bookingData.returnTrip.pickupTime}
                       </p>
                     </div>

@@ -29,6 +29,7 @@ import groupFamilyTransfers from '../assets/hero-group-family-transfers.png';
 import airportFleet from '../assets/hero-airport-fleet.png';
 import welcomeRewardsBackground from '../assets/welcome-rewards-background.png';
 import PlaceAutocompleteInput from '../components/PlaceAutocompleteInput';
+import DateInput from '../components/DateInput';
 import { MAX_STOPS, createStop, getRouteStops } from '../lib/routeStops';
 import {
   MIN_BOOKING_LEAD_HOURS,
@@ -584,25 +585,14 @@ const Home = () => {
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                       {/* DATE */}
-                      <div className="relative">
-                        <input
-                          type="date"
-                          name="pickupDate"
-                          value={formData.pickupDate}
-                          onChange={handleChange}
-                          onClick={(e) => e.currentTarget.showPicker?.()}
-                          min={earliestPickup.date}
-                          className={`peer input-field ios-date-input min-h-12 w-full cursor-pointer border-gray-200 focus:ring-primary-900 sm:min-h-14 ${formData.pickupDate ? 'text-black' : 'text-transparent'
-                            }`}
-                          required
-                        />
-
-                        {!formData.pickupDate && (
-                          <span className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-sm text-gray-400 peer-focus:hidden sm:text-base">
-                            Select pickup date
-                          </span>
-                        )}
-                      </div>
+                      <DateInput
+                        name="pickupDate"
+                        value={formData.pickupDate}
+                        onChange={handleChange}
+                        min={earliestPickup.date}
+                        placeholder="Select pickup date"
+                        required
+                      />
 
                       {/* TIME */}
                       <div className="relative">
