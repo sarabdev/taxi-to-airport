@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination } from 'swiper/modules';
@@ -30,33 +30,13 @@ import airportFleet from '../assets/hero-airport-fleet.png';
 import welcomeRewardsBackground from '../assets/welcome-rewards-background.png';
 import PlaceAutocompleteInput from '../components/PlaceAutocompleteInput';
 import { MAX_STOPS, createStop, getRouteStops } from '../lib/routeStops';
+import {
+  MIN_BOOKING_LEAD_HOURS,
+  getEarliestPickup,
+  isPickupTooSoon,
+} from '../lib/bookingLeadTime';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5000';
-
-const getLocalDateTime = () => {
-  const now = new Date();
-
-  // LOCAL DATE (NOT UTC)
-  const year = now.getFullYear();
-
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-
-  const day = String(now.getDate()).padStart(2, '0');
-
-  // ROUND TIME TO NEXT 5 MINUTES
-  now.setMinutes(Math.ceil(now.getMinutes() / 5) * 5);
-
-  const hours = String(now.getHours()).padStart(2, '0');
-
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-
-  return {
-    date: `${year}-${month}-${day}`,
-    time: `${hours}:${minutes}`,
-  };
-};
-
-const defaultDateTime = getLocalDateTime();
 
 const Home = () => {
   const navigate = useNavigate();
@@ -68,6 +48,9 @@ const Home = () => {
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState('');
   const [routeError, setRouteError] = useState('');
+  const [earliestPickup, setEarliestPickup] = useState(getEarliestPickup);
+  // Until the customer picks a date or time, the form follows the earliest slot.
+  const pickupEditedRef = useRef(false);
 
   const [formData, setFormData] = useState({
     fromType: 'airport',
@@ -81,12 +64,30 @@ const Home = () => {
     luggage: 1,
     isRoundTrip: false,
 
-    pickupDate: defaultDateTime.date,
-    pickupTime: defaultDateTime.time,
+    pickupDate: earliestPickup.date,
+    pickupTime: earliestPickup.time,
 
     returnDate: '',
     returnTime: '',
   });
+
+  // Keep the earliest allowed pickup current while the page stays open.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const earliest = getEarliestPickup();
+      setEarliestPickup(earliest);
+
+      if (!pickupEditedRef.current) {
+        setFormData((prev) =>
+          isPickupTooSoon(prev.pickupDate, prev.pickupTime, earliest)
+            ? { ...prev, pickupDate: earliest.date, pickupTime: earliest.time }
+            : prev
+        );
+      }
+    }, 30 * 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!activePromo) return undefined;
@@ -303,6 +304,13 @@ const Home = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (isPickupTooSoon(formData.pickupDate, formData.pickupTime, getEarliestPickup())) {
+      setRouteError(
+        `Bookings must be made at least ${MIN_BOOKING_LEAD_HOURS} hours before pickup. Please choose a later pickup time.`
+      );
+      return;
+    }
+
     const routeValidationError = validateRoute();
     if (routeValidationError) {
       setRouteError(routeValidationError);
@@ -379,6 +387,11 @@ const Home = () => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+
+    if (name === 'pickupDate' || name === 'pickupTime') {
+      pickupEditedRef.current = true;
+      setRouteError('');
+    }
 
     setFormData((prev) => ({
       ...prev,
@@ -578,7 +591,7 @@ const Home = () => {
                           value={formData.pickupDate}
                           onChange={handleChange}
                           onClick={(e) => e.currentTarget.showPicker?.()}
-                          min={defaultDateTime.date}
+                          min={earliestPickup.date}
                           className={`peer input-field ios-date-input min-h-12 w-full cursor-pointer border-gray-200 focus:ring-primary-900 sm:min-h-14 ${formData.pickupDate ? 'text-black' : 'text-transparent'
                             }`}
                           required
@@ -600,6 +613,11 @@ const Home = () => {
                           onChange={handleChange}
                           onClick={(e) => e.currentTarget.showPicker?.()}
                           step="300"
+                          min={
+                            formData.pickupDate === earliestPickup.date
+                              ? earliestPickup.time
+                              : undefined
+                          }
                           className={`peer input-field ios-date-input min-h-12 w-full cursor-pointer border-gray-200 focus:ring-primary-900 sm:min-h-14 ${formData.pickupTime ? 'text-black' : 'text-transparent'
                             }`}
                           required
@@ -612,10 +630,6 @@ const Home = () => {
                         )}
                       </div>
                     </div>
-
-                    <p className="mt-2 text-xs text-gray-500 sm:mt-3">
-                      Your local device time is automatically selected.
-                    </p>
                   </div>
 
                   {/* SUBMIT */}

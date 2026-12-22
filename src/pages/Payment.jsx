@@ -93,6 +93,8 @@ const Payment = () => {
         isReturnTrip: currentBooking.tripType === "RETURN",
         couponCode: currentBooking.pricing?.appliedCoupon || null,
         meetAndGreet: Boolean(currentBooking.user?.flight?.meetAndGreet),
+        pickupDate: currentBooking.pickupDate,
+        pickupTime: currentBooking.pickupTime,
       }),
     });
     const intentData = await response.json();
@@ -333,6 +335,8 @@ const Payment = () => {
             isReturnTrip: bookingData.tripType === "RETURN",
             couponCode: bookingData.pricing?.appliedCoupon || null,
             meetAndGreet: Boolean(bookingData.user?.flight?.meetAndGreet),
+            pickupDate: bookingData.pickupDate,
+            pickupTime: bookingData.pickupTime,
           }),
           }
         );
